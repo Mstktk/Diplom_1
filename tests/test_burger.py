@@ -1,44 +1,8 @@
 import pytest
-from unittest.mock import MagicMock
 
 from praktikum.burger import Burger
-from praktikum.ingredient import Ingredient  # только для spec у моков
-
-
-# ---------- ФИКСТУРЫ ----------
-
-@pytest.fixture
-def bun_mock():
-    """
-    Мок булки со стабильным именем и ценой.
-    Burger использует только get_name и get_price.
-    """
-    bun = MagicMock()
-    bun.get_name.return_value = "white bun"
-    bun.get_price.return_value = 200.0
-    return bun
-
-
-def make_ingredient_mock(ing_type: str, name: str, price: float):
-    """
-    Создаём мок ингредиента с интерфейсом Ingredient.
-    spec=Ingredient гарантирует наличие нужных методов.
-    """
-    ing = MagicMock(spec=Ingredient)
-    ing.get_type.return_value = ing_type
-    ing.get_name.return_value = name
-    ing.get_price.return_value = price
-    return ing
-
-
-@pytest.fixture
-def two_ingredients():
-    """
-    Два ингредиента: соус и начинка.
-    """
-    sauce = make_ingredient_mock("SAUCE", "ketchup", 50.0)
-    filling = make_ingredient_mock("FILLING", "cutlet", 150.0)
-    return [sauce, filling]
+from tests.conftest import BUN_PRICE, SAUCE_PRICE, FILLING_PRICE
+from tests.helpers import make_ingredient_mock
 
 
 # ---------- ТЕСТЫ ПОВЕДЕНИЯ ----------
@@ -50,7 +14,8 @@ def test_set_buns_and_base_price(bun_mock):
     """
     burger = Burger()
     burger.set_buns(bun_mock)
-    assert burger.get_price() == 200.0 * 2  # 400.0
+    expected_price = BUN_PRICE * 2
+    assert burger.get_price() == expected_price
 
 
 @pytest.mark.parametrize(
@@ -73,13 +38,13 @@ def test_get_price_with_ingredients(bun_mock, prices):
         ing = make_ingredient_mock("FILLING", f"item{i}", p)
         burger.add_ingredient(ing)
 
-    expected_total = 200.0 * 2 + sum(prices)
+    expected_total = BUN_PRICE * 2 + sum(prices)
     assert burger.get_price() == expected_total
 
 
-def test_add_remove_move_ingredient(two_ingredients, bun_mock):
+def test_add_ingredient(two_ingredients, bun_mock):
     """
-    Проверяем добавление, удаление и перемещение ингредиентов.
+    Проверяем добавление ингредиентов.
     """
     burger = Burger()
     burger.set_buns(bun_mock)
@@ -89,11 +54,33 @@ def test_add_remove_move_ingredient(two_ingredients, bun_mock):
     burger.add_ingredient(filling)
     assert burger.ingredients == [sauce, filling]
 
+
+def test_move_ingredient(two_ingredients, bun_mock):
+    """
+    Проверяем перемещение ингредиентов.
+    """
+    burger = Burger()
+    burger.set_buns(bun_mock)
+
+    sauce, filling = two_ingredients
+    burger.add_ingredient(sauce)
+    burger.add_ingredient(filling)
     burger.move_ingredient(1, 0)
     assert burger.ingredients == [filling, sauce]
 
+
+def test_remove_ingredient(two_ingredients, bun_mock):
+    """
+    Проверяем удаление ингредиентов.
+    """
+    burger = Burger()
+    burger.set_buns(bun_mock)
+
+    sauce, filling = two_ingredients
+    burger.add_ingredient(sauce)
+    burger.add_ingredient(filling)
     burger.remove_ingredient(1)
-    assert burger.ingredients == [filling]
+    assert burger.ingredients == [sauce]
 
 
 def test_get_receipt_exact_string(two_ingredients, bun_mock):
@@ -108,7 +95,7 @@ def test_get_receipt_exact_string(two_ingredients, bun_mock):
     for ing in two_ingredients:
         burger.add_ingredient(ing)
 
-    expected_price = 200.0 * 2 + 50.0 + 150.0  # 500.0
+    expected_price = BUN_PRICE * 2 + SAUCE_PRICE + FILLING_PRICE
     expected_receipt = "\n".join(
         [
             "(==== white bun ====)",
